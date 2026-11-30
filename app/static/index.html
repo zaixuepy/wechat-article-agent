@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公众号写作 Agent · 罗博脉动</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <div>
+      <h1>公众号写作 Agent</h1>
+      <p class="sub">选题雷达 · 写稿 · 审核迭代 —— 面向「罗博脉动」</p>
+    </div>
+  </div>
+  <div class="statusline">
+    <span id="agent-pill" class="pill pill-warn" title="写作引擎状态">探测中…</span>
+    <span id="scan-pill" class="pill">未检索</span>
+    <button id="btn-probe" class="ghost sm">重探引擎</button>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="radar">① 选题雷达 <span id="badge-topics" class="badge">0</span></button>
+  <button class="tab" data-tab="write">② 写作台 <span id="badge-articles" class="badge">0</span></button>
+  <button class="tab" data-tab="jobs">任务日志 <span id="badge-jobs" class="badge">0</span></button>
+  <button class="tab" data-tab="settings">设置</button>
+</nav>
+
+<main>
+  <!-- ============ 选题雷达 ============ -->
+  <section id="panel-radar" class="panel active">
+    <div class="bar">
+      <button id="btn-scan" class="primary">立即检索</button>
+      <button id="btn-rerank" class="ghost">AI 精选排序</button>
+      <label class="inline">自动检索
+        <select id="auto-scan">
+          <option value="0">关闭</option>
+          <option value="30">每 30 分钟</option>
+          <option value="60">每 1 小时</option>
+          <option value="180">每 3 小时</option>
+          <option value="720">每 12 小时</option>
+          <option value="1440">每天</option>
+        </select>
+      </label>
+      <label class="inline">状态
+        <select id="filter-status">
+          <option value="active">候选（未处理）</option>
+          <option value="all">全部</option>
+          <option value="selected">已选用</option>
+          <option value="written">已成稿</option>
+          <option value="dismissed">已忽略</option>
+        </select>
+      </label>
+      <span id="scan-info" class="muted"></span>
+    </div>
+    <div id="topic-list" class="cards"></div>
+    <div id="radar-empty" class="empty">
+      <p>还没有候选选题。</p>
+      <p class="muted">点「立即检索」——它会去 GitHub 和 arXiv 抓最近的项目与论文，自动去重、打分。</p>
+    </div>
+  </section>
+
+  <!-- ============ 写作台（写作 + 审核合并） ============ -->
+  <section id="panel-write" class="panel">
+    <div class="split3">
+      <aside class="list-col">
+        <h3>待写稿</h3>
+        <div id="write-list" class="list"></div>
+        <h3>文章</h3>
+        <div id="article-list" class="list"></div>
+      </aside>
+      <div class="doc-col">
+        <div class="bar">
+          <strong id="doc-title">未选择文章</strong>
+          <span class="grow"></span>
+          <select id="rev-select"></select>
+          <button id="btn-edit" class="ghost sm">编辑</button>
+          <span class="export-group">
+            <button id="btn-export-md" class="ghost sm">MD</button>
+            <button id="btn-export-html" class="ghost sm">HTML</button>
+            <button id="btn-export-doc" class="ghost sm">Word</button>
+          </span>
+        </div>
+        <pre id="doc-meta" class="meta"></pre>
+        <article id="doc-body" class="markdown"><p class="muted">左边选选题写稿，或选文章阅读、编辑、改稿。</p></article>
+        <div id="edit-area" class="edit-area" style="display:none">
+          <textarea id="edit-text" rows="24" spellcheck="false"></textarea>
+          <div class="bar">
+            <input id="edit-note" class="grow" placeholder="改动说明（可选，会记入修订轨迹）">
+            <button id="btn-edit-save" class="primary sm">保存为新版本</button>
+            <button id="btn-edit-cancel" class="ghost sm">取消</button>
+          </div>
+        </div>
+      </div>
+      <aside class="side-col">
+        <h3>修订轨迹</h3>
+        <div id="rev-timeline" class="timeline"></div>
+        <div class="review-box">
+          <div class="bar">
+            <strong>审稿 / 改稿指令</strong>
+            <span class="grow"></span>
+            <button id="btn-ai-review" class="ghost sm">AI 一审</button>
+          </div>
+          <textarea id="review-input" rows="5"
+            placeholder="例：第二节太像论文摘要了，用一句大白话把「为什么这个方案能 work」讲清楚；把 12 万小时的数据来源补上链接。"></textarea>
+          <div class="bar">
+            <button id="btn-review" class="primary">提交，让 Agent 改稿</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 任务日志 ============ -->
+  <section id="panel-jobs" class="panel">
+    <div id="job-list" class="jobs"></div>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section id="panel-settings" class="panel">
+    <div class="settings">
+      <h3>检索配置</h3>
+      <label>GitHub 关键词（每行一个）
+        <textarea id="cfg-gh" rows="5"></textarea>
+      </label>
+      <label>GitHub 时间窗（天）
+        <input id="cfg-gh-days" type="number" min="1" max="365">
+      </label>
+      <label>arXiv 分类（逗号分隔）
+        <input id="cfg-arx-cat">
+      </label>
+      <label>arXiv 时间窗（天）
+        <input id="cfg-arx-days" type="number" min="1" max="365">
+      </label>
+      <button id="btn-save-cfg" class="primary">保存配置</button>
+
+      <h3>入池闸门</h3>
+      <label>最低入池分（低于此分不入库）
+        <input id="cfg-min-score" type="number" min="0" max="100">
+      </label>
+      <label>加分关键词（命中 +5，每行一个）
+        <textarea id="cfg-boost" rows="3"></textarea>
+      </label>
+      <label>排除关键词（命中直接淘汰，每行一个）
+        <textarea id="cfg-exclude" rows="3"></textarea>
+      </label>
+      <button id="btn-save-gate" class="primary">保存闸门</button>
+
+      <h3>AI 介入</h3>
+      <label class="inline">初稿后自动 AI 一审
+        <select id="cfg-auto-ai-review">
+          <option value="1">开启</option>
+          <option value="0">关闭</option>
+        </select>
+      </label>
+      <label class="inline">检索后自动 AI 精选排序
+        <select id="cfg-auto-rerank">
+          <option value="1">开启</option>
+          <option value="0">关闭</option>
+        </select>
+      </label>
+
+      <h3>写作引擎</h3>
+      <label>引擎模式
+        <select id="cfg-engine-mode">
+          <option value="auto">自动（harness 优先，方舟兜底）</option>
+          <option value="harness">只用 harness</option>
+          <option value="ark">只用方舟</option>
+        </select>
+      </label>
+      <p id="engine-info" class="muted"></p>
+      <label>方舟 API Key（兜底用，可留空）
+        <input id="cfg-ark-key" type="password" autocomplete="off">
+      </label>
+      <label>方舟模型
+        <select id="cfg-ark-model"></select>
+      </label>
+      <p id="ark-info" class="muted"></p>
+      <button id="btn-save-engine" class="primary">保存引擎设置</button>
+      <p class="muted">数据目录：<code id="data-dir"></code></p>
+
+      <h3>文风规范</h3>
+      <label>文风文件
+        <select id="cfg-style-file"></select>
+      </label>
+      <label>篇幅默认档
+        <select id="cfg-length">
+          <option value="auto">自动（作者按材料自选）</option>
+          <option value="deep">深读档（2500–6000 字）</option>
+          <option value="short">短评档（1500–2500 字）</option>
+        </select>
+      </label>
+      <button id="btn-save-style" class="primary">保存文风设置</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
